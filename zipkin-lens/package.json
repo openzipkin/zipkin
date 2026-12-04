@@ -55,7 +55,7 @@
     "flatted": "^3.4.2",
     "fetch-mock": "^9.11.0",
     "history": "^4.10.1",
-    "http-proxy-middleware": "^2.0.7",
+    "http-proxy-middleware": "^2.0.12",
     "i18next": "^23.8.2",
     "i18next-browser-languagedetector": "^7.2.0",
     "lodash": "^4.18.0",
