@@ -47,7 +47,7 @@
     <zipkin-proto3.version>1.0.0</zipkin-proto3.version>
 
     <armeria.groupId>com.linecorp.armeria</armeria.groupId>
-    <armeria.version>1.43.0</armeria.version>
+    <armeria.version>1.43.1</armeria.version>
     <!-- Match Armeria version to avoid conflicts including running tests in the IDE -->
     <netty.version>4.2.21.Final</netty.version>
 
@@ -76,11 +76,11 @@
     <git-commit-id.version>9.0.2</git-commit-id.version>
 
     <!-- Test only dependencies -->
-    <junit-jupiter.version>5.14.4</junit-jupiter.version>
-    <junit-platform-laucher.version>1.14.4</junit-platform-laucher.version>
-    <mockito.version>5.24.0</mockito.version>
+    <junit-jupiter.version>5.14.5</junit-jupiter.version>
+    <junit-platform-laucher.version>1.14.5</junit-platform-laucher.version>
+    <mockito.version>5.25.0</mockito.version>
     <assertj.version>3.27.7</assertj.version>
-    <awaitility.version>4.3.0</awaitility.version>
+    <awaitility.version>4.4.0</awaitility.version>
     <testcontainers.version>2.0.5</testcontainers.version>
     <okhttp.version>4.12.1</okhttp.version>
     <kryo.version>5.7.1</kryo.version>
