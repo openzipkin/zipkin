@@ -572,6 +572,25 @@
       </plugin>
 
       <plugin>
+        <artifactId>maven-javadoc-plugin</artifactId>
+        <version>${maven-javadoc-plugin.version}</version>
+        <configuration>
+          <additionalDependencies>
+            <additionalDependency>
+              <groupId>com.squareup.wire</groupId>
+              <artifactId>wire-runtime-jvm</artifactId>
+              <version>${wire.version}</version>
+            </additionalDependency>
+            <additionalDependency>
+              <groupId>com.squareup.okio</groupId>
+              <artifactId>okio-jvm</artifactId>
+              <version>3.9.1</version>
+            </additionalDependency>
+          </additionalDependencies>
+        </configuration>
+      </plugin>
+
+      <plugin>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-maven-plugin</artifactId>
         <version>${spring-boot.version}</version>
