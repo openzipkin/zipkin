@@ -53,6 +53,16 @@ ZIPKIN_QUERY_ALLOWED_ORIGINS=http://foo.bar.com
 
 See [Configuration](#configuration) for more about how Zipkin is configured.
 
+### Actuator endpoints
+
+Zipkin also exposes Spring Boot actuator endpoints under `/actuator`.
+Some included endpoints reveal runtime configuration and operational state, and the loggers endpoint can change logging levels.
+Restrict access to `/actuator` to trusted operators with network policy or a reverse proxy, and do not expose it directly to the public internet.
+
+To disable runtime log-level changes, set `MANAGEMENT_ENDPOINT_LOGGERS_ENABLED=false`.
+To limit the exposed web endpoints to those you use, set `MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE` to a comma-separated list, for example `health,info,prometheus`.
+See [Configuration](#configuration) for how to apply these settings.
+
 ### Service and Span names query
 The [Zipkin API](https://zipkin.io/zipkin-api/#/default/get_services) does not include
 a parameter for how far back to look for service or span names. In order
