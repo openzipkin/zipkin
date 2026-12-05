@@ -72,6 +72,26 @@ class ReadBufferTest {
     assertThat(readBuffer.available()).isZero();
   }
 
+  @Test void read_bytes_offset() {
+    assertReadIntoOffset(ReadBuffer.wrap(new byte[] {1, 2, 3}));
+  }
+
+  @Test void read_byteBuff_offset() {
+    ByteBuffer buffer = ByteBuffer.wrap(new byte[] {1, 2, 3}).asReadOnlyBuffer();
+    ReadBuffer readBuffer = ReadBuffer.wrapUnsafe(buffer);
+    assertThat(readBuffer).isInstanceOf(ReadBuffer.Buff.class);
+
+    assertReadIntoOffset(readBuffer);
+  }
+
+  static void assertReadIntoOffset(ReadBuffer readBuffer) {
+    byte[] dst = {9, 9, 9, 9, 9};
+
+    assertThat(readBuffer.read(dst, 2, 3)).isEqualTo(3);
+    assertThat(dst).containsExactly(9, 9, 1, 2, 3);
+    assertThat(readBuffer.available()).isZero();
+  }
+
   @Test void readVarint32() {
     assertReadVarint32(0);
     assertReadVarint32(0b0011_1111_1111_1111);

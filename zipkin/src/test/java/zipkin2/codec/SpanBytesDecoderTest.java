@@ -135,6 +135,19 @@ class SpanBytesDecoderTest {
       .isEqualTo(UTF8_SPAN);
   }
 
+  /**
+   * {@link java.io.InputStreamReader} reads into an offset when a multi-byte character spans its
+   * internal byte buffer (8KiB). Make sure that doesn't corrupt large non-ASCII json.
+   */
+  @Test void largeUtf8Json_JSON_V2() {
+    StringBuilder value = new StringBuilder();
+    for (int i = 0; i < 4000; i++) value.append("\u4e2d"); // 3 bytes in UTF-8
+    Span span = Span.newBuilder().traceId("1").id("1").putTag("foo", value.toString()).build();
+
+    assertThat(SpanBytesDecoder.JSON_V2.decodeOne(SpanBytesEncoder.JSON_V2.encode(span)))
+      .isEqualTo(span);
+  }
+
   @Test void specialCharsInJson_PROTO3() {
     assertThat(
       SpanBytesDecoder.PROTO3.decodeOne(SpanBytesEncoder.PROTO3.encode(UTF8_SPAN)))
