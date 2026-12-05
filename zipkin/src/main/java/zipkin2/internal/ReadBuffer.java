@@ -170,7 +170,7 @@ public abstract class ReadBuffer extends InputStream {
       if (available() == 0) return -1;
       int toRead = checkReadArguments(dst, offset, length);
       if (toRead == 0) return 0;
-      System.arraycopy(buf, this.offset, dst, 0, toRead);
+      System.arraycopy(buf, this.offset, dst, offset, toRead);
       this.offset += toRead;
       return toRead;
     }
