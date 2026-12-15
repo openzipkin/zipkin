@@ -131,6 +131,16 @@ class HttpCallTest {
       .hasMessage("response for / failed: 500 Internal Server Error");
   }
 
+  @Test void executionException_429() {
+    server.enqueue(AggregatedHttpResponse.of(HttpStatus.TOO_MANY_REQUESTS));
+
+    Call<?> call = http.newCall(REQUEST, NULL, "test");
+
+    assertThatThrownBy(call::execute)
+      .isInstanceOf(RejectedExecutionException.class)
+      .hasMessage("response for / failed: 429 Too Many Requests");
+  }
+
   @Test void executionException_404() {
     server.enqueue(AggregatedHttpResponse.of(HttpStatus.NOT_FOUND));
 

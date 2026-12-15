@@ -145,6 +145,9 @@ public final class HttpCall<V> extends Call.Base<V> {
   @Override protected void doEnqueue(Callback<V> callback) {
     sendRequest().handle((response, t) -> {
       if (t != null) {
+        // Like execute(), deliver the cause, so callers such as isOverCapacity see its real type.
+        if (t instanceof CompletionException && t.getCause() != null) t = t.getCause();
+        propagateIfFatal(t);
         callback.onError(t);
       } else {
         try {
@@ -204,6 +207,12 @@ public final class HttpCall<V> extends Call.Base<V> {
     return responseFuture;
   }
 
+  /** A 429 means Elasticsearch rejected the request for load, as in a bulk response's items. */
+  static RuntimeException failure(HttpStatus status, String message) {
+    if (status.code() == 429) return new RejectedExecutionException(message);
+    return new RuntimeException(message);
+  }
+
   V parseResponse(AggregatedHttpResponse response, BodyConverter<V> bodyConverter)
     throws IOException {
     // Handle the case where there is no content, as that means we have no resources to release.
@@ -214,7 +223,7 @@ public final class HttpCall<V> extends Call.Base<V> {
       } else if (status.code() == 404) {
         throw new FileNotFoundException(request.headers().path());
       } else {
-        throw new RuntimeException(
+        throw failure(status,
           "response for " + request.headers().path() + " failed: " + response.status());
       }
     }
@@ -231,7 +240,7 @@ public final class HttpCall<V> extends Call.Base<V> {
         } catch (RuntimeException | IOException possiblyParseException) {
           // EmptyCatch ignored
         }
-        throw new RuntimeException(message != null ? message
+        throw failure(status, message != null ? message
           : "response for " + request.headers().path() + " failed: " + contentString.get());
       };
     }

@@ -160,6 +160,20 @@ class ElasticsearchStorageTest {
       .isEqualTo("User: anonymous is not authorized to perform: es:ESHttpGet");
   }
 
+  /** A 429 (for example Elasticsearch's circuit breaker) must fail the check with its reason. */
+  @Test void check_tooManyRequests() {
+    server.enqueue(AggregatedHttpResponse.of(HttpStatus.TOO_MANY_REQUESTS, MediaType.JSON_UTF_8,
+      "{\"error\":{\"root_cause\":[{\"type\":\"circuit_breaking_exception\","
+        + "\"reason\":\"[parent] Data too large\"}],\"type\":\"circuit_breaking_exception\","
+        + "\"reason\":\"[parent] Data too large\"},\"status\":429}"));
+
+    CheckResult result = storage.check();
+    assertThat(result.ok()).isFalse();
+    assertThat(result.error())
+      .isInstanceOf(RejectedExecutionException.class)
+      .hasMessage("[parent] Data too large");
+  }
+
   /**
    * See {@link HttpCallTest#unprocessedRequest()} which shows {@link UnprocessedRequestException}
    * are re-wrapped as {@link RejectedExecutionException}.
