@@ -23,6 +23,21 @@ class BulkCallBuilderTest {
         "rejected execution of org.elasticsearch.transport.TransportService$7@7ec1ea93 on EsThreadPoolExecutor[bulk, queue capacity = 200, org.elasticsearch.common.util.concurrent.EsThreadPoolExecutor@621571ba[Running, pool size = 4, active threads = 4, queued tasks = 200, completed tasks = 3838534]]");
   }
 
+  /** Elasticsearch rejects bulk items one by one, so a rejected item need not be the first. */
+  @Test void throwsRejectedExecutionExceptionWhenALaterItemIsOverCapacity() {
+    String response = """
+      {"took":0,"errors":true,"items":[\
+      {"index":{"_index":"zipkin-span-2026-12-15","_id":"1","status":201}},\
+      {"index":{"_index":"zipkin-span-2026-12-15","_id":"2","status":429,\
+      "error":{"type":"es_rejected_execution_exception",\
+      "reason":"rejected execution of primary operation"}}}]}""";
+
+    assertThatThrownBy(
+      () -> CHECK_FOR_ERRORS.convert(JSON_FACTORY.createParser(response), () -> response))
+      .isInstanceOf(RejectedExecutionException.class)
+      .hasMessage("rejected execution of primary operation");
+  }
+
   @Test void throwsRuntimeExceptionAsRootCauseReasonWhenPresent() {
     String response = """
       {

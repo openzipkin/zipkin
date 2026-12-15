@@ -301,7 +301,9 @@ public abstract class ElasticsearchStorage extends zipkin2.storage.StorageCompon
       //
       // Unwrap the marker exception as the health check is not relevant for the throttle component.
       // Unwrap any IOException from the first call to ensureIndexTemplates()
-      if (e instanceof RejectedExecutionException || e instanceof UncheckedIOException) {
+      // A 429 response is a RejectedExecutionException with no cause: keep it, or the check reads UP.
+      if ((e instanceof RejectedExecutionException || e instanceof UncheckedIOException)
+        && e.getCause() != null) {
         return CheckResult.failed(e.getCause());
       }
       return CheckResult.failed(e);

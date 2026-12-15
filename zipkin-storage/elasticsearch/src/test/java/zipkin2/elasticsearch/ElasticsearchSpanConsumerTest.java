@@ -4,21 +4,27 @@
  */
 package zipkin2.elasticsearch;
 
+import com.linecorp.armeria.client.ResponseTimeoutException;
 import com.linecorp.armeria.client.WebClient;
 import com.linecorp.armeria.common.AggregatedHttpRequest;
 import com.linecorp.armeria.common.AggregatedHttpResponse;
 import com.linecorp.armeria.common.HttpData;
+import com.linecorp.armeria.common.HttpResponse;
 import com.linecorp.armeria.common.HttpStatus;
 import com.linecorp.armeria.common.MediaType;
 import com.linecorp.armeria.common.ResponseHeaders;
 import com.linecorp.armeria.testing.junit5.server.mock.MockWebServerExtension;
 import java.io.IOException;
+import java.time.Duration;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import zipkin2.Callback;
 import zipkin2.Endpoint;
 import zipkin2.Span;
 import zipkin2.Span.Kind;
@@ -273,6 +279,52 @@ class ElasticsearchSpanConsumerTest {
     // We only cache when there was no error.. the second request should be same as the first
     assertThat(server.takeRequest().request().contentUtf8())
       .isEqualTo(server.takeRequest().request().contentUtf8());
+  }
+
+  /** Elasticsearch answers a whole bulk request with 429 when it rejects it for load. */
+  @Test void wholeRequestRejection_isOverCapacity() throws Exception {
+    server.enqueue(AggregatedHttpResponse.of(HttpStatus.TOO_MANY_REQUESTS, MediaType.JSON_UTF_8, """
+      {"error":{"root_cause":[{"type":"es_rejected_execution_exception",\
+      "reason":"rejected execution of coordinating operation"}],\
+      "type":"es_rejected_execution_exception",\
+      "reason":"rejected execution of coordinating operation"},"status":429}"""));
+
+    Throwable error = enqueueError(storage.spanConsumer());
+
+    assertThat(error)
+      .isInstanceOf(RejectedExecutionException.class)
+      .hasMessage("rejected execution of coordinating operation");
+    assertThat(storage.isOverCapacity(error)).isTrue();
+  }
+
+  /** The throttle enqueues writes, so a timeout must still be classified on that path. */
+  @Test void responseTimeout_whenEnqueued_isOverCapacity() throws Exception {
+    try (ElasticsearchStorage timingOut = ElasticsearchStorage.newBuilder(
+      () -> WebClient.builder(server.httpUri()).responseTimeoutMillis(500).build()).build()) {
+      ensureIndexTemplates(timingOut);
+      server.enqueue(
+        HttpResponse.delayed(SUCCESS_RESPONSE.toHttpResponse(), Duration.ofSeconds(3)));
+
+      Throwable error = enqueueError(timingOut.spanConsumer());
+
+      assertThat(error).isInstanceOf(ResponseTimeoutException.class);
+      assertThat(timingOut.isOverCapacity(error)).isTrue();
+    }
+  }
+
+  static Throwable enqueueError(SpanConsumer spanConsumer) throws Exception {
+    Span span = Span.newBuilder().traceId("1").id("1").timestamp(1).build();
+    CompletableFuture<Throwable> error = new CompletableFuture<>();
+    spanConsumer.accept(List.of(span)).enqueue(new Callback<>() {
+      @Override public void onSuccess(Void value) {
+        error.completeExceptionally(new AssertionError("expected the write to fail"));
+      }
+
+      @Override public void onError(Throwable t) {
+        error.complete(t);
+      }
+    });
+    return error.get(10, TimeUnit.SECONDS);
   }
 
   void accept(Span... spans) throws Exception {
