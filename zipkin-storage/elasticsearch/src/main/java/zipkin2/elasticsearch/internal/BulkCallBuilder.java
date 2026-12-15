@@ -53,8 +53,8 @@ public final class BulkCallBuilder {
 
         String message = maybeRootCauseReason(root);
         if (message == null) message = contentString.get();
-        Number status = root.findPath("status").numberValue();
-        if (status != null && status.intValue() == 429) {
+        // Any item, not only the first, may be rejected for load.
+        if (anyStatusIs429(root)) {
           toThrow = new RejectedExecutionException(message);
         } else {
           toThrow = new RuntimeException(message);
@@ -69,6 +69,13 @@ public final class BulkCallBuilder {
       return "CheckForErrors";
     }
   };
+
+  static boolean anyStatusIs429(JsonNode root) {
+    for (JsonNode status : root.findValues("status")) {
+      if (status.isNumber() && status.intValue() == 429) return true;
+    }
+    return false;
+  }
 
   final String tag;
   final boolean shouldAddType;
