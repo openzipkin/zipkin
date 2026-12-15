@@ -7,13 +7,18 @@ package zipkin2.storage.cassandra.internal.call;
 import com.datastax.oss.driver.api.core.RequestThrottlingException;
 import com.datastax.oss.driver.api.core.connection.BusyConnectionException;
 import com.datastax.oss.driver.api.core.cql.AsyncResultSet;
+import com.datastax.oss.driver.api.core.metadata.Node;
+import com.datastax.oss.driver.api.core.servererrors.DefaultWriteType;
 import com.datastax.oss.driver.api.core.servererrors.QueryConsistencyException;
+import com.datastax.oss.driver.api.core.servererrors.WriteTimeoutException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import zipkin2.Call;
 import zipkin2.Callback;
 
+import static com.datastax.oss.driver.api.core.DefaultConsistencyLevel.LOCAL_ONE;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
@@ -92,6 +97,34 @@ class ResultSetFutureCallTest {
     // ensure the callback received the exception
     assertThat(callback.isCompletedExceptionally()).isTrue();
     assertThatThrownBy(callback::get).hasCause(error);
+  }
+
+  /** The throttle enqueues, so the callback must get the same type {@code execute()} throws. */
+  @Test void enqueue_callbackError_isOverCapacity_requestThrottling() throws Exception {
+    assertEnqueuedErrorIsOverCapacity(new RequestThrottlingException("queue is full"));
+  }
+
+  @Test void enqueue_callbackError_isOverCapacity_writeTimeout() throws Exception {
+    assertEnqueuedErrorIsOverCapacity(
+      new WriteTimeoutException(mock(Node.class), LOCAL_ONE, 0, 1, DefaultWriteType.SIMPLE));
+  }
+
+  void assertEnqueuedErrorIsOverCapacity(Throwable error) throws Exception {
+    call.enqueue(callback);
+    future.completeExceptionally(error); // as the driver does when a request fails
+
+    Throwable delivered = callback.handle((value, t) -> t).get(5, TimeUnit.SECONDS);
+    assertThat(ResultSetFutureCall.isOverCapacity(delivered))
+      .withFailMessage("expected over capacity, but the callback got %s", delivered)
+      .isTrue();
+    assertThat(delivered).isSameAs(error);
+  }
+
+  @Test void execute_error_isOverCapacity() {
+    future.completeExceptionally(
+      new WriteTimeoutException(mock(Node.class), LOCAL_ONE, 0, 1, DefaultWriteType.SIMPLE));
+
+    assertThatThrownBy(call::execute).matches(ResultSetFutureCall::isOverCapacity);
   }
 
   // below are load related exceptions which should result in a backoff of storage requests

@@ -11,6 +11,7 @@ import com.datastax.oss.driver.api.core.connection.BusyConnectionException;
 import com.datastax.oss.driver.api.core.cql.AsyncResultSet;
 import com.datastax.oss.driver.api.core.servererrors.QueryConsistencyException;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ExecutionException;
 import java.util.function.BiFunction;
@@ -67,6 +68,10 @@ public abstract class ResultSetFutureCall<V> extends Call.Base<V>
 
     @Override public V apply(V input, @Nullable Throwable error) {
       if (error != null) {
+        // Like execute(), deliver the cause, so callers such as isOverCapacity see its real type.
+        if (error instanceof CompletionException && error.getCause() != null) {
+          error = error.getCause();
+        }
         callback.onError(error);
         return input;
       }
