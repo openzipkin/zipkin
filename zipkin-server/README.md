@@ -375,6 +375,12 @@ These settings can be used to help tune the rate at which Zipkin flushes data to
     * `STORAGE_THROTTLE_MAX_CONCURRENCY`: Maximum number of Threads to use for writing to storage.
     * `STORAGE_THROTTLE_MAX_QUEUE_SIZE`: How many messages to buffer while all Threads are writing data before abandoning a message (0 = no buffering).
 
+The number of Threads starts at the minimum. It grows by one for each successful write that was
+submitted while at least half the limit's worth of writes were outstanding (queued ones included),
+and shrinks by 10% each time storage classifies an error as over capacity (such as a rejected
+Elasticsearch bulk write), staying between the minimum and the maximum. It can move quickly in
+either direction; setting the maximum equal to the minimum keeps a fixed number of Threads.
+
 As this feature is experimental, it is not recommended to run this in production environments.
 
 ## Collector

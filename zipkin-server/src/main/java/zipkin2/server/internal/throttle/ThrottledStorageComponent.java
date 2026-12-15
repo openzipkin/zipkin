@@ -10,7 +10,7 @@ import brave.propagation.CurrentTraceContext;
 import com.linecorp.armeria.common.brave.RequestContextCurrentTraceContext;
 import com.netflix.concurrency.limits.Limit;
 import com.netflix.concurrency.limits.Limiter;
-import com.netflix.concurrency.limits.limit.Gradient2Limit;
+import com.netflix.concurrency.limits.limit.AIMDLimit;
 import com.netflix.concurrency.limits.limiter.AbstractLimiter;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.util.NamedThreadFactory;
@@ -70,12 +70,16 @@ public final class ThrottledStorageComponent extends ForwardingStorageComponent 
     this.tracer = tracing != null ? tracing.tracer() : null;
     this.currentTraceContext = tracing != null ? tracing.currentTraceContext() : null;
 
-    Limit limit = Gradient2Limit.newBuilder()
+    // AIMD grows the limit by one per successful write submitted while at least half the limit was
+    // outstanding, and backs off when storage reports over capacity (ThrottledCall calls
+    // onDropped() for those errors).
+    Limit limit = AIMDLimit.newBuilder()
       .minLimit(minConcurrency)
-      // Limiter will trend towards min until otherwise necessary so may as well start there
       .initialLimit(minConcurrency)
-      .maxConcurrency(maxConcurrency)
-      .queueSize(0)
+      .maxLimit(maxConcurrency)
+      // Only storage's over-capacity errors count as drops. The measured time includes the wait
+      // in our queue, so a latency timeout could shrink the limit just because work is queued.
+      .timeout(Long.MAX_VALUE, TimeUnit.NANOSECONDS)
       .build();
     this.limiter = new Builder().limit(limit).build();
 
