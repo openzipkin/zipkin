@@ -117,6 +117,49 @@ class EndpointTest {
     assertExpectedIpv4(endpoint);
   }
 
+  @Test void ip_bytes_ipv6_mappedIpv4() {
+    byte[] ipv6 = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, (byte) 0xff, (byte) 0xff, 43, 0, (byte) 192, 2};
+    Endpoint.Builder newBuilder = Endpoint.newBuilder();
+    assertThat(newBuilder.parseIp(ipv6)).isTrue();
+    Endpoint endpoint = newBuilder.build();
+
+    assertExpectedIpv4(endpoint);
+  }
+
+  /** Unlike {@link java.net.InetAddress#getByName}, this keeps the mapped address as IPv6. */
+  @Test void ip_ipv6_addr_bytes_mappedIpv4() throws Exception {
+    byte[] ipv6 = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, (byte) 0xff, (byte) 0xff, 43, 0, (byte) 192, 2};
+    Endpoint endpoint = Endpoint.newBuilder().ip(Inet6Address.getByAddress(null, ipv6, -1)).build();
+
+    assertExpectedIpv4(endpoint);
+  }
+
+  /** Only the IPv4-compatible form of 0.0.0.1 is IPv6 localhost, not the IPv4-mapped one. */
+  @Test void ip_bytes_ipv6_mappedIpv4_notLocalhost() {
+    byte[] ipv6 = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, (byte) 0xff, (byte) 0xff, 0, 0, 0, 1};
+    Endpoint.Builder newBuilder = Endpoint.newBuilder();
+    assertThat(newBuilder.parseIp(ipv6)).isTrue();
+    Endpoint endpoint = newBuilder.build();
+
+    assertThat(endpoint.ipv4())
+      .isEqualTo(Endpoint.newBuilder().ip("::ffff:0.0.0.1").build().ipv4())
+      .isEqualTo("0.0.0.1");
+    assertThat(endpoint.ipv6())
+      .isNull();
+  }
+
+  @Test void ip_bytes_ipv6_localhost() {
+    byte[] ipv6 = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1};
+    Endpoint.Builder newBuilder = Endpoint.newBuilder();
+    assertThat(newBuilder.parseIp(ipv6)).isTrue();
+    Endpoint endpoint = newBuilder.build();
+
+    assertThat(endpoint.ipv4())
+      .isNull();
+    assertThat(endpoint.ipv6())
+      .isEqualTo("::1");
+  }
+
   @Test void ip_ipv6_compatIpv4() {
     String ipv6 = "::0000:43.0.192.2";
     Endpoint endpoint = Endpoint.newBuilder().ip(ipv6).build();
